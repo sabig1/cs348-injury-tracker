@@ -1,0 +1,204 @@
+@if (errors().length) {
+  <div class="banner error">
+    <strong>Report failed</strong>
+    <ul>
+      @for (message of errors(); track message) {
+        <li>{{ message }}</li>
+      }
+    </ul>
+  </div>
+}
+
+<form class="card" [formGroup]="filters" (ngSubmit)="run()">
+  <h2>Injury report</h2>
+  <p class="hint">Leave a filter blank to ignore it.</p>
+
+  <div class="field-grid">
+    <div>
+      <label for="dateFrom">Injured on or after</label>
+      <input id="dateFrom" type="date" formControlName="dateFrom" />
+    </div>
+
+    <div>
+      <label for="dateTo">Injured on or before</label>
+      <input id="dateTo" type="date" formControlName="dateTo" />
+    </div>
+
+    <div>
+      <label for="sportId">Sport</label>
+      <select id="sportId" formControlName="sportId" (change)="onSportChange()">
+        <option [ngValue]="null">All sports</option>
+        @for (sport of lookups()?.sports ?? []; track sport.id) {
+          <option [ngValue]="sport.id">{{ sport.label }}</option>
+        }
+      </select>
+    </div>
+
+    <div>
+      <label for="teamId">Team</label>
+      <select id="teamId" formControlName="teamId">
+        <option [ngValue]="null">All teams</option>
+        @for (team of visibleTeams(); track team.id) {
+          <option [ngValue]="team.id">{{ team.label }} ({{ team.division }})</option>
+        }
+      </select>
+    </div>
+
+    <div>
+      <label for="bodyPartId">Body part</label>
+      <select id="bodyPartId" formControlName="bodyPartId">
+        <option [ngValue]="null">All body parts</option>
+        @for (part of lookups()?.bodyParts ?? []; track part.id) {
+          <option [ngValue]="part.id">{{ part.label }}</option>
+        }
+      </select>
+    </div>
+
+    <div>
+      <label for="injuryTypeId">Injury type</label>
+      <select id="injuryTypeId" formControlName="injuryTypeId">
+        <option [ngValue]="null">All types</option>
+        @for (type of lookups()?.injuryTypes ?? []; track type.id) {
+          <option [ngValue]="type.id">{{ type.label }}</option>
+        }
+      </select>
+    </div>
+
+    <div>
+      <label for="minSeverity">Severity at least</label>
+      <input id="minSeverity" type="number" min="1" max="5" formControlName="minSeverity" />
+    </div>
+
+    <div>
+      <label for="status">Status</label>
+      <select id="status" formControlName="status">
+        <option [ngValue]="null">Any status</option>
+        @for (status of lookups()?.statuses ?? []; track status) {
+          <option [ngValue]="status">{{ status }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button type="submit" [disabled]="running()">
+      {{ running() ? 'Running...' : 'Run report' }}
+    </button>
+    <button type="button" class="secondary" (click)="reset()">Clear filters</button>
+    <span class="run-info">
+      {{ activeFilterCount() }} filter(s) applied@if (lastRunAt()) { , last run {{ lastRunAt() }} }
+    </span>
+  </div>
+</form>
+
+@if (result(); as report) {
+  <section class="summary">
+    <h3>Summary</h3>
+    <div class="stat-grid">
+      <div class="stat">
+        <div class="value">{{ report.stats.totalInjuries }}</div>
+        <div class="label">Injuries</div>
+      </div>
+      <div class="stat">
+        <div class="value">{{ report.stats.athletesAffected }}</div>
+        <div class="label">Athletes affected</div>
+      </div>
+      <div class="stat">
+        <div class="value">{{ format(report.stats.avgSeverity, 2) }}</div>
+        <div class="label">Average severity</div>
+      </div>
+      <div class="stat">
+        <div class="value">{{ format(report.stats.avgDaysOut) }}</div>
+        <div class="label">Average days out</div>
+      </div>
+      <div class="stat">
+        <div class="value">{{ format(report.stats.avgGamesMissed) }}</div>
+        <div class="label">Average games missed</div>
+      </div>
+      <div class="stat">
+        <div class="value">{{ report.stats.stillOut }}</div>
+        <div class="label">Still out</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h3>By injury type</h3>
+    @if (!report.byInjuryType.length) {
+      <div class="empty">Nothing to group.</div>
+    } @else {
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Type</th>
+              <th class="numeric">Injuries</th>
+              <th class="numeric">Avg sev.</th>
+              <th class="numeric">Avg days out</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (group of report.byInjuryType; track group.label) {
+              <tr>
+                <td>{{ group.label }}</td>
+                <td class="numeric">{{ group.injuries }}</td>
+                <td class="numeric">{{ format(group.avgSeverity, 2) }}</td>
+                <td class="numeric">{{ format(group.avgDaysOut) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  <section class="card">
+    <h2>Matching injuries ({{ report.rows.length }})</h2>
+    @if (!report.rows.length) {
+      <div class="empty">No injuries match these filters.</div>
+    } @else {
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Athlete</th>
+              <th>Sport</th>
+              <th>Team</th>
+              <th>Body part</th>
+              <th>Type</th>
+              <th>Occurred</th>
+              <th>Cleared</th>
+              <th class="numeric">Sev.</th>
+              <th>Mechanism</th>
+              <th class="numeric">Days out</th>
+              <th class="numeric">Games</th>
+              <th>Status</th>
+              <th>Treatments</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of report.rows; track row.injuryId) {
+              <tr>
+                <td>{{ row.injuryId }}</td>
+                <td>{{ row.athleteName }}</td>
+                <td>{{ row.sportName }}</td>
+                <td>{{ row.teamName }}</td>
+                <td>{{ row.bodyPartName }}</td>
+                <td>{{ row.injuryTypeName }}</td>
+                <td>{{ row.dateOccurred }}</td>
+                <td>{{ row.dateCleared ?? '-' }}</td>
+                <td class="numeric">{{ row.severity }}</td>
+                <td>{{ row.mechanism }}</td>
+                <td class="numeric">{{ row.daysOut }}</td>
+                <td class="numeric">{{ row.gamesMissed }}</td>
+                <td><span class="badge status-{{ row.status }}">{{ row.status }}</span></td>
+                <td class="wrap">{{ row.treatmentSummary || '-' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}

@@ -1,0 +1,226 @@
+@if (errors().length) {
+  <div class="banner error">
+    <strong>Could not save</strong>
+    <ul>
+      @for (message of errors(); track message) {
+        <li>{{ message }}</li>
+      }
+    </ul>
+  </div>
+}
+
+@if (notice()) {
+  <div class="banner success">{{ notice() }}</div>
+}
+
+<form class="card" [formGroup]="form" (ngSubmit)="save()">
+  @if (isEditing()) {
+    <h2>Editing injury #{{ editingId() }}</h2>
+    <p class="hint">Saving replaces this record and its list of treatments.</p>
+  } @else {
+    <h2>Add an injury</h2>
+    <p class="hint">Fields marked * are required.</p>
+  }
+
+  <div class="field-grid">
+    <div>
+      <label for="sport">Sport filter</label>
+      <select id="sport" [value]="sportFilter() ?? ''" (change)="onSportChange($any($event.target).value)">
+        <option value="">All sports</option>
+        @for (sport of lookups()?.sports ?? []; track sport.id) {
+          <option [value]="sport.id">{{ sport.label }}</option>
+        }
+      </select>
+    </div>
+
+    <div>
+      <label for="team">Team filter</label>
+      <select id="team" [value]="teamFilter() ?? ''" (change)="onTeamChange($any($event.target).value)">
+        <option value="">All teams</option>
+        @for (team of visibleTeams(); track team.id) {
+          <option [value]="team.id">{{ team.label }}</option>
+        }
+      </select>
+    </div>
+
+    <div>
+      <label for="athlete">Athlete *</label>
+      <select id="athlete" formControlName="athleteId" [class.invalid]="invalid('athleteId')">
+        <option [ngValue]="null">Select an athlete</option>
+        @for (athlete of visibleAthletes(); track athlete.id) {
+          <option [ngValue]="athlete.id">{{ athlete.label }} ({{ athlete.position }})</option>
+        }
+      </select>
+      @if (invalid('athleteId')) {
+        <div class="field-error">An athlete is required.</div>
+      }
+    </div>
+
+    <div>
+      <label for="bodyPart">Body part *</label>
+      <select id="bodyPart" formControlName="bodyPartId" [class.invalid]="invalid('bodyPartId')">
+        <option [ngValue]="null">Select a body part</option>
+        @for (part of lookups()?.bodyParts ?? []; track part.id) {
+          <option [ngValue]="part.id">{{ part.label }}</option>
+        }
+      </select>
+      @if (invalid('bodyPartId')) {
+        <div class="field-error">A body part is required.</div>
+      }
+    </div>
+
+    <div>
+      <label for="injuryType">Injury type *</label>
+      <select id="injuryType" formControlName="injuryTypeId" [class.invalid]="invalid('injuryTypeId')">
+        <option [ngValue]="null">Select a type</option>
+        @for (type of lookups()?.injuryTypes ?? []; track type.id) {
+          <option [ngValue]="type.id">{{ type.label }}</option>
+        }
+      </select>
+      @if (invalid('injuryTypeId')) {
+        <div class="field-error">An injury type is required.</div>
+      }
+    </div>
+
+    <div>
+      <label for="dateOccurred">Date of injury *</label>
+      <input id="dateOccurred" type="date" formControlName="dateOccurred"
+             [class.invalid]="invalid('dateOccurred')" />
+      @if (invalid('dateOccurred')) {
+        <div class="field-error">A date is required.</div>
+      }
+    </div>
+
+    <div>
+      <label for="dateCleared">Date cleared</label>
+      <input id="dateCleared" type="date" formControlName="dateCleared" />
+    </div>
+
+    <div>
+      <label for="severity">Severity 1-5 *</label>
+      <input id="severity" type="number" min="1" max="5" formControlName="severity"
+             [class.invalid]="invalid('severity')" />
+      @if (invalid('severity')) {
+        <div class="field-error">Severity must be between 1 and 5.</div>
+      }
+    </div>
+
+    <div>
+      <label for="mechanism">Mechanism *</label>
+      <select id="mechanism" formControlName="mechanism" [class.invalid]="invalid('mechanism')">
+        @for (mechanism of lookups()?.mechanisms ?? []; track mechanism) {
+          <option [ngValue]="mechanism">{{ mechanism }}</option>
+        }
+      </select>
+    </div>
+
+    <div>
+      <label for="status">Status *</label>
+      <select id="status" formControlName="status" [class.invalid]="invalid('status')">
+        @for (status of lookups()?.statuses ?? []; track status) {
+          <option [ngValue]="status">{{ status }}</option>
+        }
+      </select>
+    </div>
+
+    <div>
+      <label for="gamesMissed">Games missed *</label>
+      <input id="gamesMissed" type="number" min="0" formControlName="gamesMissed"
+             [class.invalid]="invalid('gamesMissed')" />
+      @if (invalid('gamesMissed')) {
+        <div class="field-error">Games missed cannot be negative.</div>
+      }
+    </div>
+  </div>
+
+  <div class="notes-field">
+    <label for="notes">Notes</label>
+    <textarea id="notes" formControlName="notes" maxlength="500"></textarea>
+  </div>
+
+  <fieldset class="treatments">
+    <legend>Treatments</legend>
+    <div class="treatment-grid">
+      @for (treatment of lookups()?.treatments ?? []; track treatment.id) {
+        <div class="treatment" [class.chosen]="isTreatmentSelected(treatment.id)">
+          <label class="checkbox">
+            <input type="checkbox" [checked]="isTreatmentSelected(treatment.id)"
+                   (change)="toggleTreatment(treatment.id, $any($event.target).checked)" />
+            <span>{{ treatment.label }}</span>
+          </label>
+          @if (isTreatmentSelected(treatment.id)) {
+            <input class="sessions" type="number" min="1" [value]="sessionsFor(treatment.id)"
+                   (input)="setSessions(treatment.id, $any($event.target).value)"
+                   aria-label="Sessions" />
+          }
+        </div>
+      }
+    </div>
+  </fieldset>
+
+  <div class="actions">
+    <button type="submit" [disabled]="saving()">
+      {{ saving() ? 'Saving...' : isEditing() ? 'Save changes' : 'Add injury' }}
+    </button>
+    @if (isEditing()) {
+      <button type="button" class="secondary" (click)="resetForm()">Cancel edit</button>
+    } @else {
+      <button type="button" class="secondary" (click)="resetForm()">Clear form</button>
+    }
+  </div>
+</form>
+
+<section class="card">
+  <h2>Recorded injuries ({{ injuries().length }})</h2>
+  <p class="hint">Days out runs to the clearance date, or to today if the injury is still open.</p>
+
+  @if (loading()) {
+    <div class="empty">Loading...</div>
+  } @else if (!injuries().length) {
+    <div class="empty">Nothing recorded yet.</div>
+  } @else {
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Athlete</th>
+            <th>Team</th>
+            <th>Body part</th>
+            <th>Type</th>
+            <th>Occurred</th>
+            <th>Cleared</th>
+            <th class="numeric">Sev.</th>
+            <th class="numeric">Days out</th>
+            <th class="numeric">Games</th>
+            <th>Status</th>
+            <th>Treatments</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of injuries(); track row.injuryId) {
+            <tr [class.editing]="editingId() === row.injuryId">
+              <td>{{ row.injuryId }}</td>
+              <td>{{ row.athleteName }}</td>
+              <td>{{ row.teamName }}</td>
+              <td>{{ row.bodyPartName }}</td>
+              <td>{{ row.injuryTypeName }}</td>
+              <td>{{ row.dateOccurred }}</td>
+              <td>{{ row.dateCleared ?? '-' }}</td>
+              <td class="numeric">{{ row.severity }}</td>
+              <td class="numeric">{{ row.daysOut }}</td>
+              <td class="numeric">{{ row.gamesMissed }}</td>
+              <td><span class="badge status-{{ row.status }}">{{ row.status }}</span></td>
+              <td class="wrap">{{ row.treatmentSummary || '-' }}</td>
+              <td>
+                <button type="button" class="link" (click)="startEdit(row)">Edit</button>
+                <button type="button" class="link danger-text" (click)="remove(row)">Delete</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

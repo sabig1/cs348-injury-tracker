@@ -1,0 +1,12 @@
+.run-info {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.summary {
+  margin-bottom: 20px;
+}
+
+.summary h3 {
+  margin-bottom: 10px;
+}

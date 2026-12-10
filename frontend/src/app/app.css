@@ -1,0 +1,45 @@
+.masthead {
+  background: #1d2733;
+  color: #fff;
+  border-bottom: 3px solid #1f6feb;
+}
+
+.masthead-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.masthead h1 {
+  margin: 0;
+  font-size: 19px;
+}
+
+nav {
+  display: flex;
+  gap: 8px;
+}
+
+nav a {
+  padding: 7px 14px;
+  border-radius: 6px;
+  color: #cfdbe9;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+nav a:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+nav a.active {
+  background: #1f6feb;
+  color: #fff;
+}
