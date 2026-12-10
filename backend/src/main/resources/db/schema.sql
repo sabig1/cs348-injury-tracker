@@ -96,6 +96,9 @@ CREATE TABLE injuries (
 
 CREATE INDEX idx_injuries_date_occurred ON injuries (date_occurred);
 CREATE INDEX idx_injuries_athlete ON injuries (athlete_id);
+-- report filtered by status (e.g. Active) and a date range: equality on status, then
+-- a range on date_occurred, and the rows come back already in date order
+CREATE INDEX idx_injuries_status_date ON injuries (status, date_occurred);
 
 
 -- which treatments an injury got, and how many sessions of each

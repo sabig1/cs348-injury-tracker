@@ -9,6 +9,7 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Date;
@@ -130,8 +131,11 @@ public class InjuryDao {
     }
 
     // both tables in one transaction, otherwise a bad treatment row would leave
-    // the injury saved on its own
-    @Transactional
+    // the injury saved on its own.
+    // READ COMMITTED: this only inserts new rows and never reads data it depends on,
+    // so a stricter level adds nothing. it also skips the gap locks MySQL takes under
+    // REPEATABLE READ, so two people adding injuries at once don't block each other.
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public int create(InjuryRequest request) {
         KeyHolder keyHolder = new GeneratedKeyHolder();
 
@@ -161,8 +165,12 @@ public class InjuryDao {
     }
 
     // easier to delete the treatment rows and put the new ones back than to work
-    // out which ones changed
-    @Transactional
+    // out which ones changed.
+    // READ COMMITTED: the UPDATE takes a row lock on the injury first, so a second
+    // person saving the same injury waits until this commits. the delete and insert of
+    // its treatments can't interleave, and the last save wins with a matching set.
+    // REPEATABLE READ would add gap locks on injury_treatments and risk deadlocks.
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public boolean update(int injuryId, InjuryRequest request) {
         int updated = jdbc.update(UPDATE_INJURY,
                 request.athleteId(),
@@ -186,8 +194,9 @@ public class InjuryDao {
         return true;
     }
 
-    // ON DELETE CASCADE takes care of injury_treatments
-    @Transactional
+    // ON DELETE CASCADE takes care of injury_treatments, in the same transaction.
+    // READ COMMITTED: one statement on one row, the row lock is all it needs.
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public boolean delete(int injuryId) {
         return jdbc.update("DELETE FROM injuries WHERE injury_id = ?", injuryId) > 0;
     }

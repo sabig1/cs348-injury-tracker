@@ -7,6 +7,8 @@ import com.cs348.injurytracker.model.ReportResponse;
 import com.cs348.injurytracker.model.ReportStats;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Date;
 import java.sql.ResultSet;
@@ -124,6 +126,10 @@ public class ReportDao {
                 nullableDouble(rs, "avg_days_out")), where.params().toArray());
     }
 
+    // the report is three separate SELECTs (rows, summary, breakdown). REPEATABLE READ
+    // in one read-only transaction makes all three read the same snapshot, so if
+    // someone saves an injury while the report runs, the totals still match the rows.
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ReportResponse run(ReportFilter filter) {
         Where where = buildWhere(filter);
         return new ReportResponse(rows(where), statistics(where), byInjuryType(where));
